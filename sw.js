@@ -1,4 +1,4 @@
-const CACHE='toman-trader-plus-v1';
+const CACHE='toman-trader-plus-v2';
 const CORE=['./','./index.html','./manifest.webmanifest','./icon.svg'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting()));
@@ -8,19 +8,18 @@ self.addEventListener('activate',event=>{
 });
 self.addEventListener('fetch',event=>{
   if(event.request.method!=='GET') return;
+  const url=new URL(event.request.url);
+  if(url.origin!==location.origin) return;
   event.respondWith((async()=>{
     try {
-      const cached=await caches.match(event.request);
-      if(cached) return cached;
-      const response=await fetch(event.request);
-      if(response&&response.ok&&new URL(event.request.url).origin===location.origin){
-        const copy=response.clone();
+      const response=await fetch(event.request,{cache:'no-store'});
+      if(response&&response.ok){
         const cache=await caches.open(CACHE);
-        await cache.put(event.request,copy);
+        await cache.put(event.request,response.clone());
       }
       return response;
     } catch(error) {
-      return await caches.match('./index.html');
+      return await caches.match(event.request)||await caches.match('./index.html');
     }
   })());
 });
