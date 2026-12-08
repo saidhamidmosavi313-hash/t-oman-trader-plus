@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#4338ca"><link rel="manifest" href="./manifest.webmanifest">
+<title>دفتر معاملات تومان و دالر پلاس</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:16px;background:#eef2ff;font-family:Tahoma,Arial,sans-serif;color:#172554}
+main{max-width:520px;margin:auto;background:#fff;padding:18px;border-radius:20px;box-shadow:0 8px 25px #0001}
+h1{text-align:center;color:#4338ca;font-size:22px;margin:4px 0 18px}
+label{display:block;font-weight:bold;font-size:14px;margin:13px 0 6px}
+input,select{width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:12px;font-size:18px;background:white}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.note{font-size:12px;color:#64748b;margin-top:5px}
+.calc{background:#f8fafc;padding:12px;border-radius:12px;text-align:center;direction:ltr;margin:16px 0}
+.result{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:15px;padding:15px;text-align:center}
+#answer{font-size:32px;font-weight:bold;direction:ltr;margin:8px;color:#059669}
+#answer.neg{color:#dc2626}
+#detail{font-size:12px;line-height:1.8;direction:ltr;overflow-wrap:anywhere;color:#475569}
+button{border:0;border-radius:11px;padding:12px;font-size:14px;font-weight:bold;cursor:pointer}
+.btns{display:flex;gap:8px;margin-top:12px}.btns button{flex:1}
+.primary{background:#4338ca;color:white}.save{background:#0d9488;color:white}.secondary{background:#e2e8f0;color:#334155}
+.msg{text-align:center;color:#0f766e;min-height:20px;font-size:13px;margin-top:8px}
+section{border-top:1px solid #e2e8f0;margin-top:20px;padding-top:16px}
+ul{list-style:none;padding:0}li,.day{background:#f8fafc;border:1px solid #e2e8f0;border-radius:11px;padding:10px;margin:8px 0;font-size:13px;line-height:1.8}
+summary{cursor:pointer;font-weight:bold;padding:8px}details{border:1px solid #e2e8f0;border-radius:12px;margin:8px 0;padding:8px}
+
+.columns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.colbox{border:1px solid #dbe2e8;border-radius:12px;padding:10px;min-width:0}
+.colbox h4{margin:4px 0 10px;text-align:center}
+.positive-col h4{color:#059669}.negative-col h4{color:#dc2626}
+.dealcard{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:9px;margin:7px 0;font-size:12px;line-height:1.8;overflow-wrap:anywhere}
+.exportbtn{background:#3730a3;color:white;width:100%;margin:8px 0}
+.editbtn{background:#dbeafe;color:#1e40af;margin:4px 3px 0 0;padding:7px 10px}
+.delbtn{background:#fee2e2;color:#b91c1c;margin:4px 3px 0 0;padding:7px 10px}
+.daytotals{background:#eef2ff;border:1px solid #c7d2fe;border-radius:12px;padding:11px;margin:10px 0;line-height:2;font-size:13px}
+.netpos{color:#047857;font-weight:bold}.netneg{color:#b91c1c;font-weight:bold}
+
+<main>
+<h1>دفتر معاملات تومان و دالر پلاس</h1>
+<label>نام شخص</label><input id="person" placeholder="نام مشتری / طرف معامله">
+<label>تاریخ معامله (هجری شمسی)</label><input id="dealDate" inputmode="numeric" placeholder="۱۴۰۵/۰۹/۰۸">
+<div class="row"><div><label>نوع معامله</label><select id="type"><option>خرید</option><option>فروش</option></select></div><div><label>تعداد (تومان)</label><input id="amount" inputmode="decimal" placeholder="مقدار تومان"></div></div>
+<div class="row"><div><label>فی</label><input id="rate" inputmode="decimal" placeholder="نرخ معامله"></div><div><label>فی روز (ثابت)</label><input id="daily" inputmode="decimal" placeholder="نرخ مرجع روز"></div></div>
+<div class="note">فی روز در این مرورگر ذخیره می‌شود و برای معاملات بعدی می‌ماند.</div>
+<div class="calc" id="formula">( تعداد ÷ فی روز ) − ( تعداد ÷ فی )</div>
+<div class="result"><div>تفاوت</div><div id="answer">—</div><div id="detail"></div></div>
+<div class="btns"><button class="primary" id="copy">کپی نتیجه</button><button class="secondary" id="clear">پاک کردن ورودی</button></div>
+<div class="btns"><button class="save" id="save">ذخیره معامله</button><button class="primary" id="copyday">کپی لیست امروز</button></div><div class="msg" id="msg"></div>
+<section><h3>لیست معاملات تاریخ انتخاب‌شده</h3><div id="today"></div><h3>آرشیف روزهای گذشته</h3><div id="history"></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id), fields=['amount','rate','daily'];
+let editing=null;
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function totals(arr){const requests=arr.filter(t=>Number(t.diff)>=0).reduce((n,t)=>n+Number(t.diff||0),0);const debts=arr.filter(t=>Number(t.diff)<0).reduce((n,t)=>n+Math.abs(Number(t.diff||0)),0);return {requests,debts,net:requests-debts}}
+function totalsHTML(arr){const t=totals(arr),c=t.net>=0?'netpos':'netneg';return `<div class="daytotals"><b>جمع طلبات:</b> ${fmt(t.requests)}<br><b>جمع بدهی:</b> ${fmt(t.debts)}<br><b>${t.net>=0?'مفاد':'ضرر'}:</b> <span class="${c}" dir="ltr">${t.net>0?'+':''}${fmt(t.net)}</span></div>`}
+function startEdit(k,i){const d=load(),t=d[k]?.[i];if(!t)return;editing={key:k,index:i};$('person').value=t.person==='—'?'':t.person;$('dealDate').value=dateName(k);$('type').value=t.type;$('amount').value=fmt(t.amount);$('rate').value=fmt(t.rate);$('daily').value=fmt(t.daily);$('save').textContent='ثبت تغییرات';$('msg').textContent='در حال ویرایش معامله انتخاب‌شده هستید';calc();window.scrollTo({top:0,behavior:'smooth'})}
+function cancelEdit(){editing=null;$('save').textContent='ذخیره معامله'}
+function norm(s){return String(s).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d))}
+function raw(el){return norm(el.value).replace(/[٬,\s]/g,'').trim()}
+function val(el){let s=raw(el);return s===''?NaN:Number(s)}
+function commas(el){let old=el.value,pos=el.selectionStart||old.length,nDigits=norm(old.slice(0,pos)).replace(/[^\d]/g,'').length;let s=norm(old).replace(/[٬,\s]/g,'').replace(/[^\d.]/g,'');let dot=s.indexOf('.');if(dot>=0)s=s.slice(0,dot+1)+s.slice(dot+1).replace(/\./g,'');let a=s.split('.');a[0]=a[0].replace(/\B(?=(\d{3})+(?!\d))/g,',');let f=a.length>1?a[0]+'.'+a[1]:a[0];el.value=f;let p=0,c=0;while(p<f.length&&c<nDigits){if(/\d/.test(f[p]))c++;p++}if(pos===old.length)p=f.length;try{el.setSelectionRange(p,p)}catch(e){}}
+function fmt(n){return n.toLocaleString('en-US',{maximumFractionDigits:12})}
+function normDate(s){return norm(String(s||'').replace(/[٫٬,\s]/g,''))}
+function todayJ(){return new Intl.DateTimeFormat('fa-AF-u-ca-persian-nu-latn',{year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).replace(/-/g,'/')}
+function key(){let s=normDate($('dealDate').value),m=s.match(/^(\d{4})[\/.-](\d{1,2})[\/.-](\d{1,2})$/);if(!m)return null;return 'j'+m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0')}
+function dateName(k){if(k.startsWith('j')){let [y,m,d]=k.slice(1).split('-');return `${y}/${m}/${d}`}let [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('fa-AF',{dateStyle:'full'})}
+function load(){try{return JSON.parse(localStorage.getItem('tomanDealsPlus')||'{}')}catch(e){return {}}}
+function saveData(x){localStorage.setItem('tomanDealsPlus',JSON.stringify(x))}
+function calc(){let a=val($('amount')),r=val($('rate')),d=val($('daily'));if(Number.isFinite(d)&&d>0)localStorage.setItem('dailyRatePlus',d);
+ if(!Number.isFinite(a)||!Number.isFinite(r)||!Number.isFinite(d)||r===0||d===0){$('answer').textContent='—';$('detail').textContent='';return null}
+ let x=a/r,y=a/d,z=$('type').value==='خرید'?y-x:x-y;let shown=z>0?'+'+fmt(z):z<0?'−'+fmt(Math.abs(z)):'0';$('answer').textContent=shown;$('answer').className=z<0?'neg':'';$('detail').textContent=fmt(a)+' ÷ '+fmt(r)+' = '+fmt(x)+' | '+fmt(a)+' ÷ '+fmt(d)+' = '+fmt(y);
+ return {person:$('person').value.trim()||'—',type:$('type').value,amount:a,rate:r,daily:d,first:x,second:y,diff:z,shown,stamp:new Date().toLocaleTimeString('fa-AF',{hour:'2-digit',minute:'2-digit'})}}
+function dealLine(t,i){const signed='\u2066'+t.shown+'\u2069';return `${i+1}. ${esc(t.person)} | ${esc(t.type)} | تعداد ${fmt(t.amount)} | فی ${fmt(t.rate)} | فی روز ${fmt(t.daily)} | تفاوت ${signed}`}
+function dayText(k,arr){return 'لیست معاملات '+dateName(k)+'\n'+arr.map(dealLine).join('\n')}
+async function copy(text){try{await navigator.clipboard.writeText(text);$('msg').textContent='کپی شد'}catch(e){$('msg').textContent='کپی خودکار ممکن نشد؛ متن را دستی انتخاب کن'}}
+function csvEscape(s){return '"'+String(s??'').replace(/"/g,'""')+'"'}
+function exportDay(k,arr){
+ const positive=arr.filter(t=>Number(t.diff)>=0),negative=arr.filter(t=>Number(t.diff)<0);
+ const card=t=>`<article class="item"><div><b>${esc(t.person)}</b> | ${esc(t.type)}</div><div>تعداد: ${fmt(t.amount)} | فی: ${fmt(t.rate)} | فی روز: ${fmt(t.daily)}</div><div class="result">تفاوت: <b dir="ltr">${esc(t.shown)}</b></div></article>`;
+ const col=(title,items)=>`<section class="col"><h2>${title}</h2>${items.length?items.map(card).join(''):'<p>موردی نیست</p>'}</section>`;
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const sums=totals(arr),netLabel=sums.net>=0?'مفاد':'ضرر',netSign=sums.net>0?'+':sums.net<0?'−':'';
+  const html=`<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>گزارش معاملات ${k}</title><style>
+ body{font-family:Tahoma,Arial,sans-serif;direction:rtl;color:#172033;margin:20px}h1{text-align:center;font-size:20px}.totals{margin-top:16px;border:1px solid #999;border-radius:10px;padding:12px;line-height:2}.net{text-align:center;font-size:18px;font-weight:bold} .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}.col{border:1px solid #bbb;border-radius:10px;padding:10px}.col h2{text-align:center;font-size:18px}.item{border:1px solid #ddd;border-radius:8px;padding:9px;margin:8px 0;line-height:1.8;font-size:12px;break-inside:avoid}.result{direction:rtl}.result b{direction:ltr;unicode-bidi:isolate;display:inline-block}@media print{body{margin:8mm}.cols{grid-template-columns:1fr 1fr}button{display:none}}</style><h1>گزارش معاملات — ${dateName(k)}</h1><div class="cols">${col('طلبات',positive)}${col('بدهی',negative)}</div><div class="totals"><div>مجموع طلبات: <b dir="ltr">${fmt(sums.requests)}</b></div><div>مجموع بدهی: <b dir="ltr">${fmt(sums.debts)}</b></div><div class="net">${netLabel}: <b dir="ltr">${netSign}${fmt(Math.abs(sums.net))}</b></div></div><script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></html>`;
+ const win=window.open('','_blank');if(!win){alert('برای خروجی PDF، اجازه باز شدن پنجره را بده.');return;}win.document.open();win.document.write(html);win.document.close();
+}
+function renderDayPanel(k,arr,container){
+  const list=document.createElement('div');
+  list.innerHTML=arr.map((t,i)=>`<div class="dealcard">${dealLine(t,i)}<div><button class="editbtn" data-edit="${i}">ویرایش</button><button class="delbtn" data-del="${i}">حذف</button></div></div>`).join('');
+  list.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>startEdit(k,Number(b.dataset.edit)));
+  list.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(!confirm('این معامله حذف شود؟'))return;const d=load();d[k].splice(Number(b.dataset.del),1);if(!d[k].length)delete d[k];saveData(d);render();$('msg').textContent='معامله حذف شد'});
+  const sums=document.createElement('div');sums.innerHTML=totalsHTML(arr);
+  const exportBtn=document.createElement('button');exportBtn.className='exportbtn';exportBtn.textContent='خروجی PDF این روز';exportBtn.onclick=()=>exportDay(k,arr);
+  const copyBtn=document.createElement('button');copyBtn.className='primary';copyBtn.style.width='100%';copyBtn.textContent='کپی لیست این روز';copyBtn.onclick=()=>copy(dayText(k,arr));
+  container.append(list,sums,exportBtn,copyBtn);
+}
+function render(){
+ let data=load(),k=key(),arr=k?(data[k]||[]):[];$('today').innerHTML='';
+ if(!arr.length){$('today').innerHTML='<div class="note">امروز معامله‌ای ذخیره نشده است.</div>'}
+ else renderDayPanel(k,arr,$('today'));
+ $('history').innerHTML='';
+ Object.keys(data).filter(x=>x!==k&&data[x]?.length).sort().reverse().forEach(x=>{
+  let det=document.createElement('details'),sum=document.createElement('summary');sum.textContent=dateName(x)+' ('+data[x].length+' معامله)';
+  const dayDiv=document.createElement('div');renderDayPanel(x,data[x],dayDiv);det.append(sum,dayDiv);$('history').appendChild(det)
+ });
+}
+fields.forEach(id=>$(id).addEventListener('input',e=>{commas(e.target);calc()}));
+$('type').addEventListener('change',()=>{$('formula').textContent=$('type').value==='خرید'?'( تعداد ÷ فی روز ) − ( تعداد ÷ فی )':'( تعداد ÷ فی ) − ( تعداد ÷ فی روز )';calc()});
+$('daily').value=localStorage.getItem('dailyRatePlus')||'';
+$('daily').addEventListener('input',()=>localStorage.setItem('dailyRatePlus',val($('daily'))||''));
+$('copy').onclick=()=>{let t=calc();if(t)copy(dealLine(t,0));else $('msg').textContent='اعداد را وارد کنید'};
+$('save').onclick=()=>{let t=calc(),k=key();if(!t){$('msg').textContent='عددها را کامل و درست وارد کنید';return}if(!k){$('msg').textContent='تاریخ شمسی را درست وارد کنید؛ مثال ۱۴۰۵/۰۹/۰۸';return}let d=load();if(editing){const oldKey=editing.key,idx=editing.index;if(!d[oldKey]?.[idx]){cancelEdit();$('msg').textContent='معامله قبلی پیدا نشد';return}d[oldKey].splice(idx,1);if(!d[oldKey].length)delete d[oldKey];d[k]??=[];d[k].push(t);cancelEdit();$('msg').textContent='تغییرات معامله ثبت شد'}else{d[k]??=[];d[k].push(t);$('msg').textContent='معامله ذخیره شد'}saveData(d);render()};
+$('copyday').onclick=()=>{let d=load(),k=key();if(!k||!d[k]?.length){$('msg').textContent='برای این تاریخ چیزی ذخیره نشده';return}copy(dayText(k,d[k]))};
+$('clear').onclick=()=>{cancelEdit();$('person').value='';$('amount').value='';$('rate').value='';calc();$('msg').textContent='ورودی‌ها پاک شد'};
+$('dealDate').value=todayJ();
+$('dealDate').addEventListener('change',render);
+render();calc();
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>

@@ -1,0 +1,7 @@
+{
+  "name":"دفتر معاملات تومان و دالر پلاس","short_name":"دفتر معاملات پلاس",
+  "description":"ثبت، ویرایش و گزارش معاملات خرید و فروش تومان و دالر",
+  "lang":"fa","dir":"rtl","start_url":"./","scope":"./","display":"standalone","orientation":"portrait",
+  "background_color":"#eef2ff","theme_color":"#4338ca",
+  "icons":[{"src":"./icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
